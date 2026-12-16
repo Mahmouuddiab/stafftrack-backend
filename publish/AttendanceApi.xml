@@ -1,0 +1,173 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>AttendanceApi</name>
+    </assembly>
+    <members>
+        <member name="M:AttendanceApi.Controllers.AdminController.ListEmployees">
+            <summary>Admin lists employees.</summary>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.CreateEmployee(AttendanceApi.Dtos.CreateEmployeeRequest)">
+            <summary>Admin adds an employee (gives him a number and a first password).</summary>
+            <remarks>The employee will be forced to change this password on first login.</remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.UpdateEmployee(System.Int32,AttendanceApi.Dtos.UpdateEmployeeRequest)">
+            <summary>Admin edits or deactivates an employee.</summary>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.ResetEmployee(System.Int32,AttendanceApi.Dtos.ResetEmployeeRequest)">
+            <summary>Admin resets his password and phone.</summary>
+            <remarks>
+            Sets a new temporary password (random if not supplied), removes the registered phone and forces a password
+            change on next login. The temporary password is returned once; give it to the employee.
+            </remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.Attendance(System.Nullable{System.DateOnly},System.String)">
+            <summary>Admin sees who came, who is late and who is absent, by date.</summary>
+            <param name="date">Office-local date (default: today).</param>
+            <param name="status">Optional filter: Present (on time), Late, Absent.</param>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.GetSettings">
+            <summary>Read work hours, grace minutes and office location.</summary>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AdminController.UpdateSettings(AttendanceApi.Dtos.SettingsDto)">
+            <summary>Change work hours, grace minutes and office location / radius.</summary>
+        </member>
+        <member name="P:AttendanceApi.Controllers.AppControllerBase.CurrentEmployeeId">
+            <summary>Id of the logged-in employee (from the JWT "sub" claim).</summary>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AttendanceController.GetChallenge">
+            <summary>Get a one-time code to sign.</summary>
+            <remarks>
+            The phone asks the user for his fingerprint, which unlocks the private key, and signs the returned
+            <c>nonce</c> (UTF-8 bytes, ECDSA SHA-256). The code expires after about 2 minutes and works only once.
+            </remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AttendanceController.CheckIn(AttendanceApi.Dtos.AttendanceActionRequest)">
+            <summary>Record arrival.</summary>
+            <remarks>
+            Checks: signed one-time code, phone location within the office radius (server side), not a weekend,
+            not already checked in. Marked late if after work start + grace (09:15 by default).
+            </remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AttendanceController.CheckOut(AttendanceApi.Dtos.AttendanceActionRequest)">
+            <summary>Record leaving.</summary>
+            <remarks>Same checks as check-in. Marked early leave if before work end (18:00 by default).</remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AttendanceController.Me(System.Nullable{System.DateOnly},System.Nullable{System.DateOnly})">
+            <summary>Employee sees his own history.</summary>
+            <param name="from">Start date (default: 30 days before <paramref name="to"/>).</param>
+            <param name="to">End date (default: today, office time).</param>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AuthController.Login(AttendanceApi.Dtos.LoginRequest)">
+            <summary>Log in with employee number and password.</summary>
+            <remarks>
+            Returns a JWT. Send it as <c>Authorization: Bearer {token}</c>.
+            If <c>mustChangePassword</c> is true the employee must call <c>/auth/change-password</c> before anything else.
+            </remarks>
+        </member>
+        <member name="M:AttendanceApi.Controllers.AuthController.ChangePassword(AttendanceApi.Dtos.ChangePasswordRequest)">
+            <summary>Set his own password (required on first login and after an admin reset).</summary>
+        </member>
+        <member name="M:AttendanceApi.Controllers.DevicesController.Register(AttendanceApi.Dtos.RegisterDeviceRequest)">
+            <summary>Bind his phone and save its public key.</summary>
+            <remarks>
+            The phone creates an ECDSA P-256 key pair in its secure hardware (protected by fingerprint) and sends the
+            public key as base64 X.509 SubjectPublicKeyInfo. One phone per employee: to change phone the admin must
+            call <c>/admin/employees/{id}/reset</c> first.
+            </remarks>
+        </member>
+        <member name="M:AttendanceApi.Data.DbInitializer.InitializeAsync(System.IServiceProvider)">
+            <summary>
+            Creates the tables when the database is empty (Database:AutoCreate) and seeds
+            the settings row and the first admin account. Safe to run on every start.
+            </summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.RegisterDeviceRequest.PublicKey">
+            <summary>Base64 X.509 SubjectPublicKeyInfo of an ECDSA P-256 public key created on the phone.</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.AttendanceActionRequest.Nonce">
+            <summary>The nonce received from /attendance/challenge.</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.AttendanceActionRequest.Signature">
+            <summary>Base64 ECDSA (SHA-256) signature of the UTF-8 bytes of the nonce string.</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.CreateEmployeeRequest.Role">
+            <summary>"Employee" (default) or "Admin".</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.UpdateEmployeeRequest.Role">
+            <summary>"Employee" or "Admin". Leave empty to keep the current role.</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.ResetEmployeeRequest.NewPassword">
+            <summary>Optional. If empty, a random temporary password is generated.</summary>
+        </member>
+        <member name="T:AttendanceApi.Dtos.SettingsDto">
+            <summary>Used for both reading and updating the settings row.</summary>
+        </member>
+        <member name="P:AttendanceApi.Dtos.SettingsDto.WorkStart">
+            <example>09:00:00</example>
+        </member>
+        <member name="P:AttendanceApi.Dtos.SettingsDto.WorkEnd">
+            <example>18:00:00</example>
+        </member>
+        <member name="T:AttendanceApi.Infrastructure.ApiException">
+            <summary>Throw this anywhere to return a clean JSON error with the given HTTP status.</summary>
+        </member>
+        <member name="T:AttendanceApi.Models.Employee">
+            <summary>Table: employees</summary>
+        </member>
+        <member name="P:AttendanceApi.Models.Employee.DevicePublicKey">
+            <summary>Base64 X.509 SubjectPublicKeyInfo (ECDSA P-256) of the key stored on the phone.</summary>
+        </member>
+        <member name="P:AttendanceApi.Models.Employee.MustChangePassword">
+            <summary>True until the employee sets his own password (first login / after admin reset).</summary>
+        </member>
+        <member name="T:AttendanceApi.Models.AttendanceRecord">
+            <summary>Table: attendance (one row per employee per day)</summary>
+        </member>
+        <member name="P:AttendanceApi.Models.AttendanceRecord.WorkDate">
+            <summary>Local (office time zone) calendar date.</summary>
+        </member>
+        <member name="P:AttendanceApi.Models.AttendanceRecord.CheckIn">
+            <summary>Stored in UTC.</summary>
+        </member>
+        <member name="P:AttendanceApi.Models.AttendanceRecord.CheckOut">
+            <summary>Stored in UTC.</summary>
+        </member>
+        <member name="T:AttendanceApi.Models.Challenge">
+            <summary>Table: challenges (one-time codes the phone must sign)</summary>
+        </member>
+        <member name="T:AttendanceApi.Models.Setting">
+            <summary>Table: settings (single row, Id = 1)</summary>
+        </member>
+        <member name="M:AttendanceApi.Services.AttendanceService.VerifyProofAsync(AttendanceApi.Models.Employee,AttendanceApi.Dtos.AttendanceActionRequest,AttendanceApi.Models.Setting)">
+            <summary>
+            Fingerprint proof + location check. Returns the distance from the office in meters.
+            1) the one-time code must belong to this employee, be unused and not expired (and is burned immediately)
+            2) the signature must match the public key registered for his phone
+            3) the phone must be within the allowed radius of the office
+            </summary>
+        </member>
+        <member name="T:AttendanceApi.Services.ClockService">
+            <summary>
+            All "office time" logic lives here. Times are stored in UTC; work dates and the
+            late / early-leave rules use the office time zone (App:TimeZone, default Asia/Riyadh).
+            </summary>
+        </member>
+        <member name="M:AttendanceApi.Services.Crypto.IsValidPublicKey(System.String)">
+            <summary>Returns true if the string is a valid base64 ECDSA P-256 SubjectPublicKeyInfo.</summary>
+        </member>
+        <member name="M:AttendanceApi.Services.Crypto.VerifySignature(System.String,System.String,System.String)">
+            <summary>
+            Verifies that <paramref name="signatureBase64"/> is an ECDSA/SHA-256 signature of the UTF-8 bytes of
+            <paramref name="nonce"/> made by the private key that matches <paramref name="publicKeyBase64"/>.
+            Accepts both DER (Android / iOS default) and raw r||s (P1363) signature encodings.
+            </summary>
+        </member>
+        <member name="M:AttendanceApi.Services.Crypto.TemporaryPassword(System.Int32)">
+            <summary>Random temporary password that is easy to read out loud (no 0/O/1/l/I).</summary>
+        </member>
+        <member name="M:AttendanceApi.Services.Geo.DistanceMeters(System.Double,System.Double,System.Double,System.Double)">
+            <summary>Haversine distance in meters.</summary>
+        </member>
+    </members>
+</doc>
